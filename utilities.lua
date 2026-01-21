@@ -8,6 +8,17 @@
 local ADDON_NAME, ADDON_SYMBOL_TABLE = ...
 ADDON_SYMBOL_TABLE.Wormhole() -- Lua voodoo magic that replaces the current Global namespace with the Ufo object
 
+local zebug
+
+-- accommodate Zebug even though Zebug.lua is loaded after this file
+---@return Zebuggers
+function getZebug()
+    if not zebug then
+        zebug = Zebug:new(Zebug.WARN)
+    end
+    return zebug
+end
+
 -------------------------------------------------------------------------------
 -- Utility Functions
 -------------------------------------------------------------------------------
@@ -34,29 +45,37 @@ function registerSlashCmd(cmdName, callbacks)
         end
         local cmd = callbacks[arg]
         if not cmd then
-            msgUser(L10N.SLASH_UNKNOWN_COMMAND .. ": \"".. arg .."\"")
+            msgUser(L10N.SLASH_UNKNOWN_COMMAND, ": \"".. arg .."\"")
         else
-            msgUser(arg .."...")
-            local func = cmd.fnc
+            msgUser(arg, "...")
+            local func = cmd.fnc or cmd.func
             func()
         end
     end
 end
 
-function msgUser(msg, isOptional)
-    if isOptional and Config and Config:get("muteLogin") then return end
+function msgUser(...)
     if not ADDON_SYMBOL_TABLE.myNameInColor then
-        ADDON_SYMBOL_TABLE.myNameInColor = zebug.info:colorize(ADDON_NAME)
+        ADDON_SYMBOL_TABLE.myNameInColor = getZebug().info:colorize(ADDON_NAME)
     end
 
-    print(ADDON_SYMBOL_TABLE.myNameInColor .. ": " .. msg)
+    print(ADDON_SYMBOL_TABLE.myNameInColor .. ": ", ...)
 end
+
+function msgUserOrNot(...)
+    if Config and Config:get("muteLogin") then return end
+    msgUser(...)
+end
+
 
 function isInCombatLockdown(actionDescription, isQuiet)
     if InCombatLockdown() then
         local msg = actionDescription or "That action"
-        local printer = (isQuiet or true) and zebug.info or zebug.warn -- for the time being, make everything "quiet"
-        printer:print(msg .. " is not allowed by Blizzard during combat.")
+        if isQuiet then
+            getZebug().info:print(msg, " is not allowed during combat.")
+        else
+            msgUserOrNot(msg, "is not allowed during combat.")
+        end
         return true
     else
         return false
@@ -64,7 +83,44 @@ function isInCombatLockdown(actionDescription, isQuiet)
 end
 
 function isInCombatLockdownQuiet(actionDescription)
-    isInCombatLockdown(actionDescription, true)
+    return isInCombatLockdown(actionDescription, true)
+end
+
+local exeQ = {}
+-- delay a function call so that it is only executed outside of combat
+---@param qId string a unique identifier to ensure the same func doesn't get queued more than once
+---@param func function the command to execute once combat has ended
+function exeOnceNotInCombat(qId, func)
+
+    -- temporarily disable
+    --func()
+    --if true then return end
+
+    if isInCombatLockdownQuiet(qId) then
+        if not exeQ[qId] then
+            getZebug().trace:line(3,"IN COMBAT so queueing", qId)
+            exeQ[qId] = true
+            C_Timer.After(1, function()
+                getZebug().trace:line(3,"maybe combat, so trying", qId)
+                exeOnceNotInCombat(qId, func)
+                getZebug().trace:line(3,"maybe combat, so tried ", qId)
+            end)
+        else
+            getZebug().trace:line(3,"IN COMBAT and also already queued", qId)
+        end
+    else
+        getZebug().trace:line(3,"no combat so immediately executing ->", qId)
+        exeQ[qId] = nil
+        func()
+    end
+end
+
+function safelySetAttribute(zelf, key, value)
+    local name = zelf.name or (zelf.getName and zelf:getName()) or (zelf.GetName and zelf:GetName()) or tostring(zelf) or "fucker"
+    local qId = name .. tostring(key) .. tostring(value)
+    exeOnceNotInCombat(qId, function()
+        zelf:SetAttribute(key, value, true) -- the "true" param is used by my custom SetAttribute() to mean "is trusted"
+    end)
 end
 
 function getIdForCurrentToon()
@@ -189,7 +245,7 @@ end
 function moveElementInArray(array, oldPos, newPos)
     if oldPos == newPos then return false end
 
-    zebug.info:line(80)
+    getZebug().info:line(80)
     -- iterate through the array in whichever direction will encounter the oldPos first and newPos last
     -- ahhh, I feel like I'm writing C code again... flashback to 1994... I'm old :-/
     local forward = oldPos < newPos
@@ -198,8 +254,8 @@ function moveElementInArray(array, oldPos, newPos)
     local inc   = forward and 1 or -1
 
     local nomad = array[oldPos]
-    zebug.info:print("moving",nomad, "from", oldPos, "to",newPos)
-    zebug.info:dumpy("ORIGINAL array", array)
+    getZebug().info:print("moving",nomad, "from", oldPos, "to",newPos)
+    getZebug().info:dumpy("ORIGINAL array", array)
 
     local inMoverMode
     for i=start,last,inc do
@@ -207,7 +263,7 @@ function moveElementInArray(array, oldPos, newPos)
             inMoverMode = true
         elseif i == newPos then
             array[i] = nomad
-            zebug.info:dumpy("shifted array", array)
+            getZebug().info:dumpy("shifted array", array)
             return true
         end
 
@@ -265,7 +321,7 @@ function serializeAsAssignments(name, val, isRecurse)
 
     local typ = type(val)
     if "table" == typ then
-        tmp = tmp .. "{}" .. EOL
+        tmp = tmp .. "table.new()" .. EOL
         -- trust that if there is an index #1 then all other indices are also numbers.  Otherwise, this will fail.
         local iterFunc = val[1] and ipairs or pairs
         for k, v in iterFunc(val) do
@@ -299,4 +355,103 @@ function assertIsMethodOf(firstArg, class)
     assert(isClass(firstArg, class), ADDON_NAME..": Um... it's var:foo() not var.foo()")
 end
 
+---@param zelf table instance with the method to be overridden
+---@param funcName string name of the method to be overridden
+---@param newFunc function reference to the replacement
+---@return function the original method so it can be invoked by the new one
+function override(zelf, funcName, newFunc)
+    local originalFunc = zelf[funcName]
+    zelf[funcName] = newFunc
+    return originalFunc
+end
 
+-- ensure the data structure is ready to store values at the given coordinates
+---@param matrix table potentially empty but needs to be multi-dimensional
+---@param first any key at the top of the tree.  Each subsequent arg in "..." will be a key naming a lower branch in the tree
+---@return table the matrix table but now with a tree guaranteed to have at least one limb with each child branch named for the incoming args
+function vivify(matrix, first, ...)
+    if first then
+        if not matrix[first] then
+            matrix[first] = {}
+        end
+        vivify(matrix[first], select(1, ...))
+    end
+    return matrix
+end
+
+-- A bunch of type tests
+-- why? because I'm sick of accidentally typing
+-- type(obj) == string
+-- instead of
+-- type(obj) == "string"
+
+---@param obj unknown
+---@return boolean true if the provided obj is of type string
+function isString(obj)
+    return type(obj) == "string"
+end
+
+---@param obj unknown
+---@return boolean true if the provided obj is of type table
+function isTable(obj)
+    return type(obj) == "table"
+end
+
+---@param obj unknown
+---@return boolean true if the provided obj is of type number
+function isNumber(obj)
+    return type(obj) == "number"
+end
+
+---@param obj unknown
+---@return boolean true if the provided obj is of type integer
+function isInteger(obj)
+    return math.type(obj) == "integer"
+end
+
+---@param obj unknown
+---@return boolean true if the provided obj is of type floating point number
+function isFloat(n)
+    -- return math.type(obj) == "float" -- yay! the Mac WoW (PC too?) implementation of Lua does NOT include math.type
+    if not isNumber(n) then return end
+    local _, partAfterDecimal = math.modf(n)
+    return partAfterDecimal > 0
+end
+
+---@param obj unknown
+---@return boolean true if the provided obj is of type function
+function isFunction(obj)
+    return type(obj) == "function"
+end
+
+---@param obj unknown
+---@return boolean true if the provided obj is of type boolean
+function isBoolean(obj)
+    return type(obj) == "boolean"
+end
+
+---@param obj any
+---@return boolean true if the provided obj is of type userdata
+function isUserdata(obj)
+    return type(obj) == "userdata"
+end
+
+---@param obj any
+---@return boolean true if the provided obj is of type nil
+function isNil(obj)
+    return type(obj) == "nil"
+end
+
+function nilStr(v)
+    return v or "nil"
+end
+
+function nFormat3(n)
+    return string.format("%.3f", n or 0)
+end
+
+local t0 = GetTimePreciseSec()
+
+function tFormat3(t)
+    return string.format("%.3f", (t or 0) - t0)
+end

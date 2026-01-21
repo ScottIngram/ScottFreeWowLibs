@@ -6,6 +6,29 @@
 local ADDON_NAME, ADDON_SYMBOL_TABLE = ...
 ADDON_SYMBOL_TABLE.Wormhole() -- Lua voodoo magic that replaces the current Global namespace with the Ufo
 
+---@class RaidMarker
+RaidMarker = {
+    STAR     = "STAR",
+    CIRCLE   = "CIRCLE",
+    DIAMOND  = "DIAMOND",
+    TRIANGLE = "TRIANGLE",
+    MOON     = "MOON",
+    SQUARE   = "SQUARE",
+    CROSS    = "CROSS",
+    SKULL    = "SKULL",
+}
+
+RaidMarkerTexture = {
+    [RaidMarker.STAR    ] = ICON_LIST[1].. "0|t", -- why?!?!?!  fuck you yet again, Bliz
+    [RaidMarker.CIRCLE  ] = ICON_LIST[2].. "0|t",
+    [RaidMarker.DIAMOND ] = ICON_LIST[3].. "0|t",
+    [RaidMarker.TRIANGLE] = ICON_LIST[4].. "0|t",
+    [RaidMarker.MOON    ] = ICON_LIST[5].. "0|t",
+    [RaidMarker.SQUARE  ] = ICON_LIST[6].. "0|t",
+    [RaidMarker.CROSS   ] = ICON_LIST[7].. "0|t",
+    [RaidMarker.SKULL   ] = ICON_LIST[8].. "0|t",
+}
+
 ---@class MouseClick
 MouseClick = {
     ANY    = "any",
@@ -14,7 +37,38 @@ MouseClick = {
     MIDDLE = "MiddleButton",
     FOUR   = "Button4",
     FIVE   = "Button5",
-    SIX    = "Button6", -- there is no "Button6" in the API docs, so,  I've reserved this for use by my keybind code
+    RESERVED_FOR_KEYBIND = "Button6", -- there is no "Button6" in the API docs, so,  I've reserved this for use by my keybind code
+    SEVEN  = "Button7", -- ditto
+    EIGHT  = "Button8", -- ditto
+    NINE   = "Button9", -- ditto
+    TEN    = "Button10", -- ditto
+}
+
+MouseClickAsSecEnvId = {
+    [MouseClick.ANY]    = "type",
+    [MouseClick.LEFT]   = "type1",
+    [MouseClick.RIGHT]  = "type2",
+    [MouseClick.MIDDLE] = "type3",
+    [MouseClick.FOUR]   = "type4",
+    [MouseClick.FIVE]   = "type5",
+    [MouseClick.RESERVED_FOR_KEYBIND] = "type6",
+    [MouseClick.SEVEN]  = "type7",
+    [MouseClick.EIGHT]  = "type8",
+    [MouseClick.NINE]   = "type9",
+    [MouseClick.TEN]    = "type10",
+}
+
+MouseClickAsSecEnvN = {
+    [MouseClick.LEFT]   = 1,
+    [MouseClick.RIGHT]  = 2,
+    [MouseClick.MIDDLE] = 3,
+    [MouseClick.FOUR]   = 4,
+    [MouseClick.FIVE]   = 5,
+    [MouseClick.RESERVED_FOR_KEYBIND]= 6,
+    [MouseClick.SEVEN]  = 7,
+    [MouseClick.EIGHT]  = 8,
+    [MouseClick.NINE]   = 9,
+    [MouseClick.TEN]    = 10,
 }
 
 ---@class Anchor
@@ -28,6 +82,35 @@ Anchor = {
     TOPRIGHT    = "TOPRIGHT",
     BOTTOMLEFT  = "BOTTOMLEFT",
     BOTTOMRIGHT = "BOTTOMRIGHT",
+}
+
+---@class AnchorOpposite
+AnchorOpposite = {
+    LEFT        = "RIGHT",
+    RIGHT       = "LEFT",
+    CENTER      = "CENTER",
+    BOTTOM      = "TOP",
+    TOP         = "BOTTOM",
+    TOPLEFT     = "BOTTOMRIGHT",
+    TOPRIGHT    = "BOTTOMLEFT",
+    BOTTOMLEFT  = "TOPRIGHT",
+    BOTTOMRIGHT = "TOPLEFT",
+}
+
+---@class AnchorAsDirection
+AnchorAsDirection = {
+    TOP    = "UP",
+    BOTTOM = "DOWN",
+    LEFT   = "LEFT",
+    RIGHT  = "RIGHT",
+}
+
+---@class DirectionAsAnchor
+DirectionAsAnchor = {
+    UP    = "TOP",
+    DOWN  = "BOTTOM",
+    LEFT  = "LEFT",
+    RIGHT = "RIGHT",
 }
 
 ---@class TooltipAnchor
@@ -77,6 +160,7 @@ FrameType = {
 Script = {
     ON_LOAD              = "OnLoad", --func(self) - object is created.
     ON_HIDE              = "OnHide", --func(self) - widget's visibility changes to hidden.
+    ON_SHOW              = "OnShow", --func(self) - widget's visibility changes to NOT hidden.
     ON_ENTER             = "OnEnter", --func(self, motion) - cursor enters the widget's interactive area.
     ON_LEAVE             = "OnLeave", --func(self, motion) - mouse cursor leaves the widget's interactive area.
     ON_MOUSE_DOWN        = "OnMouseDown", --func(self, button) - mouse button is pressed while the cursor is over the widget.
@@ -172,6 +256,105 @@ Drawlayer = {
     ARTWORK = "ARTWORK",
     OVERLAY = "OVERLAY",
     HIGHLIGHT = "HIGHLIGHT",
+}
+
+---@class Mark
+Mark = {
+    TANK       = 1, -- 🛡️
+    HEALER     = 2, -- ⨁
+    DPS        = 3, -- †
+    BLIZZARD   = 4, -- BLIZ
+    QUEST      = 5, -- !
+    QUESTION   = 6, -- ?
+    FIRE       = 7, -- 🔥
+    LOCK       = 8, -- 🔒
+    ALLIANCE   = 9, -- 🦁
+    HORDE      = 10, -- Ω
+    UP         = 11, -- ↑
+    DOWN       = 12, -- ↓
+    CHECK      = 13, -- ✓
+    EX         = 14, -- ✕
+    NO         = 15, -- 🚫
+    INFO       = 16, -- ⓘ
+    CROWN      = 17, -- 👑
+    SHIELD     = 18, -- 🛡
+    SWORD      = 19, -- †
+    LOOT       = 20, -- 💰
+    NOLOOT     = 21, -- 🚫💰
+    DICE       = 22, -- 🎲
+    COIN       = 23, -- 🤑
+    -- WARRIOR    = 24,
+    -- MAGE       = 25,
+    -- ROGUE      = 26,
+    -- DRUID      = 27,
+    -- HUNTER     = 28,
+    -- SHAMAN     = 29,
+    -- PRIEST     = 30,
+    -- WARLOCK    = 31,
+    -- PALADIN    = 32,
+    -- DEATHKNIGHT= 33,
+    -- MONK       = 34,
+}
+
+MarkTexture = {
+    [Mark.TANK]     = "|TINTERFACE\\LFGFRAME\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:0:19:22:41|t",
+    [Mark.HEALER]   = "|TINTERFACE\\LFGFRAME\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:20:39:1:20|t",
+    [Mark.DPS]      = "|TINTERFACE\\LFGFRAME\\UI-LFG-ICON-PORTRAITROLES:16:16:0:0:64:64:20:39:22:41|t",
+    [Mark.BLIZZARD] = "|TINTERFACE\\CHATFRAME\\UI-CHATICON-BLIZZ:12:20:0:0:32:16:4:28:0:16|t",
+    [Mark.QUEST]    = "|TINTERFACE\\GOSSIPFRAME\\AVAILABLEQUESTICON:0:0:0:0|t",
+    [Mark.QUESTION] = "|TINTERFACE\\RAIDFRAME\\READYCHECK-WAITING:14:14:0:0|t",
+    [Mark.FIRE]     = "|TINTERFACE\\HELPFRAME\\HOTISSUEICON:0:0:0:0|t",
+    [Mark.LOCK]     = "|TINTERFACE\\LFGFRAME\\UI-LFG-ICON-LOCK:14:14:0:0:32:32:0:28:0:28|t",
+    [Mark.ALLIANCE] = "|TINTERFACE\\TARGETINGFRAME\\UI-PVP-ALLIANCE:19:16:0:0:64:64:0:32:0:38|t",
+    [Mark.HORDE]    = "|TINTERFACE\\TARGETINGFRAME\\UI-PVP-HORDE:18:19:0:0:64:64:0:38:0:36|t",
+    [Mark.UP]       = "|TINTERFACE\\PETBATTLES\\BATTLEBAR-ABILITYBADGE-STRONG-SMALL:0|t",
+    [Mark.DOWN]     = "|TINTERFACE\\PETBATTLES\\BATTLEBAR-ABILITYBADGE-WEAK-SMALL:0|t",
+    [Mark.CHECK]    = "|TINTERFACE\\RAIDFRAME\\READYCHECK-READY:14:14:0:0|t",
+    [Mark.EX]       = "|TINTERFACE\\RAIDFRAME\\READYCHECK-NOTREADY:14:14:0:0|t",
+    [Mark.NO]       = "|TINTERFACE\\BUTTONS\\UI-GROUPLOOT-PASS-UP:14:14:0:0|t",
+    [Mark.INFO]     = "|TINTERFACE\\FRIENDSFRAME\\INFORMATIONICON:14:14:0:0|t",
+    [Mark.CROWN]    = "|TINTERFACE\\GROUPFRAME\\UI-GROUP-LEADERICON:14:14:0:0|t",
+    [Mark.SHIELD]   = "|TINTERFACE\\GROUPFRAME\\UI-GROUP-MAINTANKICON:14:14:0:0|t",
+    [Mark.SWORD]    = "|TINTERFACE\\GROUPFRAME\\UI-GROUP-MAINASSISTICON:14:14:0:0|t",
+    [Mark.LOOT]     = "|TINTERFACE\\GROUPFRAME\\UI-GROUP-MASTERLOOTER:14:14:0:0|t",
+    [Mark.NOLOOT]   = "|TINTERFACE\\COMMON\\ICON-NOLOOT:13:13:0:0|t",
+    [Mark.DICE]     = "|TINTERFACE\\BUTTONS\\UI-GROUPLOOT-DICE-UP:14:14:0:0|t",
+    [Mark.COIN]     = "|TINTERFACE\\BUTTONS\\UI-GROUPLOOT-COIN-UP:14:14:0:0|t",
+    -- [RandoIcon.WARRIOR]  = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:0:64:0:64|t",
+    -- [RandoIcon.MAGE]     = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:64:128:0:64|t",
+    -- [RandoIcon.ROGUE]    = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:128:196:0:64|t",
+    -- [RandoIcon.DRUID]    = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:196:256:0:64|t",
+    -- [RandoIcon.HUNTER]   = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:0:64:64:128|t",
+    -- [RandoIcon.SHAMAN]   = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:64:128:64:128|t",
+    -- [RandoIcon.PRIEST]   = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:260:256:128:196:64:128|t",
+    -- [RandoIcon.WARLOCK]  = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:196:256:64:128|t",
+    -- [RandoIcon.PALADIN]  = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:0:64:128:196|t",
+    -- [RandoIcon.DEATHKNIGHT] = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:256:256:64:128:128:196|t",
+    -- [RandoIcon.MONK]        = "|TINTERFACE\\WORLDSTATEFRAME\\ICONS-CLASSES:14:14:0:0:260:256:128:196:128:196|t",
+}
+
+
+-- a few secure environment attribute names that Bliz uses (hopefully) consistently
+---@class SecEnvAttribute
+SecEnvAttribute = {
+    flyoutDirection = "flyoutDirection",
+}
+
+---@class ModifierKey
+ModifierKey = {
+    SHIFT = "SHIFT",
+    CTRL  = "CTRL",
+    ALT   = "ALT",
+    META  = "META", -- PC
+    CMD   = "META", -- Mac terminology
+}
+
+---@class KeyModIsDown
+ModifierKeyIsDown = {
+    [ModifierKey.SHIFT] = IsShiftKeyDown,
+    [ModifierKey.CTRL ] = IsControlKeyDown,
+    [ModifierKey.ALT  ] = IsAltKeyDown,
+    [ModifierKey.META ] = IsMetaKeyDown,
 }
 
 -- some useful regular expressions I used to reformat raw listings into the above code
