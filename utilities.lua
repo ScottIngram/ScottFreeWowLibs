@@ -67,7 +67,6 @@ function msgUserOrNot(...)
     msgUser(...)
 end
 
-
 function isInCombatLockdown(actionDescription, isQuiet)
     if InCombatLockdown() then
         local msg = actionDescription or "That action"
@@ -127,6 +126,15 @@ function getIdForCurrentToon()
     local name, realm = UnitFullName("player") -- FU Bliz, realm is arbitrarily nil sometimes but not always
     realm = GetRealmName()
     return name.."-"..realm
+end
+
+function strjoinnilsafe(delim, ...)
+    local n = select("#", ...)
+    local s
+    for i = 1, n do
+        s = ((s and s..delim) or "") .. (select(i, ...) or "nil")
+    end
+    return s
 end
 
 -- I had to create this function to replace lua's strjoin() because
@@ -206,6 +214,15 @@ end
 
 function exists(s)
     return not isEmpty(s)
+end
+
+function isFalseEnough(v)
+    -- fuck cvar = 0 ... ohhhh, but REALLY fuck cvar = '0'
+    return v == false or v == nil or v == 0 or v == '' or v == '0' -- do I also need to include quoted "false" while I'm at it?! Whatabout "FALSE" ?
+end
+
+function isTrueEnough(v)
+    return not isFalseEnough(v)
 end
 
 function tableContainsVal(table, val)
@@ -298,7 +315,10 @@ function serialize(val, name, skipnewlines, depth)
     elseif type(val) == "string" then
         tmp = tmp .. string.format("%q", val)
     else
-        tmp = tmp .. "\"[inserializeable datatype:" .. type(val) .. "]\""
+        -- misappropriate the skipnewlines flag to also mean "skip fluff"
+        if not skipnewlines then
+            tmp = tmp .. "\"[undeserializable datatype:" .. type(val) .. "]\""
+        end
     end
 
     return tmp
@@ -443,8 +463,10 @@ function isNil(obj)
 end
 
 function nilStr(v)
-    return v or "nil"
+    return tostring(v) --  (v and tostring(v)) or ((v==false) and "false") or "nil"
 end
+
+toStr = tostring
 
 function nFormat3(n)
     return string.format("%.3f", n or 0)
@@ -454,4 +476,20 @@ local t0 = GetTimePreciseSec()
 
 function tFormat3(t)
     return string.format("%.3f", (t or 0) - t0)
+end
+
+function stripEol(s)
+    if not s then return nil end
+    return s:gsub("\n", " ")
+end
+
+function findElement(array, member)
+    local found
+    for i, v in ipairs(array) do
+        if v == member then
+            found = i
+        end
+    end
+
+    return found
 end
