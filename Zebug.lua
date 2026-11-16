@@ -178,6 +178,8 @@ Zebug = {
 ---@type table<string,Zebuggers>
 local namedZebuggers = {}
 
+local globalEventVolume = {}
+
 -------------------------------------------------------------------------------
 -- Constants
 -------------------------------------------------------------------------------
@@ -404,6 +406,15 @@ end
 
 function isEventObj(e)
     return isTable(e) and e.colorOpener
+end
+
+-- support dynamically (de)activating DEBUG output in real time for specific events
+function Zebug:getEventVolume(eventId)
+    return Zebug.devMode and globalEventVolume[eventId] or nil
+end
+
+function Zebug:setEventVolume(eventId, volume)
+    globalEventVolume[eventId] = volume or nil
 end
 
 function Zebug:isMute()
