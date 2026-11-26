@@ -90,6 +90,11 @@ function Event:new(owner, name, count, lowestAllowedSpeakingVolumeOverride, inde
     end
 
     local c, co = getNextColor()
+    --print("NEW: c",c)
+
+    if owner and isFunction(owner.getDebugVolumeForEventName) and not lowestAllowedSpeakingVolumeOverride then
+        lowestAllowedSpeakingVolumeOverride = owner:getDebugVolumeForEventName(name)
+    end
 
     ---@type Event
     local self = {
@@ -177,6 +182,8 @@ Zebug = {
 ---@type table<string,Zebuggers>
 local namedZebuggers = {}
 
+local globalEventVolume = {}
+
 -------------------------------------------------------------------------------
 -- Constants
 -------------------------------------------------------------------------------
@@ -191,23 +198,29 @@ local IS_MUTE = "IS_MUTE"
 
 local COLORS = { }
 COLORS[SPEAKING_VOLUME.TRACE] = GetClassColorObj("WARRIOR")
-COLORS[SPEAKING_VOLUME.INFO]  = GetClassColorObj("MONK")
+COLORS[SPEAKING_VOLUME.INFO]  = GetClassColorObj("MONK") or GetClassColorObj("DRUID")
 COLORS[SPEAKING_VOLUME.WARN]  = GetClassColorObj("ROGUE")
-COLORS[SPEAKING_VOLUME.ERROR] = GetClassColorObj("DEATHKNIGHT")
+COLORS[SPEAKING_VOLUME.ERROR] = GetClassColorObj("DEATHKNIGHT") or  GetClassColorObj("PALADIN")
 
-local CLASSES = {"HUNTER", "WARLOCK", --[["PRIEST",]] "PALADIN", "MAGE", "ROGUE", "DRUID", "SHAMAN", "WARRIOR", "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER"};
+local CLASSES
+CLASSES = {"HUNTER", "WARLOCK", --[["PRIEST",]] "PALADIN", "MAGE", "ROGUE", "DRUID", "SHAMAN", "WARRIOR", "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER"};
+
 local maxColor = #CLASSES
 local COLORZ
 local COLOR_OPENER
-local colorCount = 1
+local colorCount = 0
 function getNextColor()
     if not COLORZ then
         COLORZ = {}
         COLOR_OPENER = {}
-        for i, c in ipairs(CLASSES) do
-            COLORZ[i] = GetClassColorObj(c)
-            COLOR_OPENER[i] = COLORZ[i]:WrapTextInColorCode(""):sub(1,-3)
-            --print(COLORZ[i]:WrapTextInColorCode(c))
+        local n = 0
+        for i, classy in ipairs(CLASSES) do
+            local color = GetClassColorObj(classy)
+            if color then
+                n = n + 1
+                COLORZ[n] = color
+                COLOR_OPENER[n] = COLORZ[n]:WrapTextInColorCode(""):sub(1,-3)
+            end
         end
     end
     if colorCount == maxColor then
@@ -215,7 +228,7 @@ function getNextColor()
     else
         colorCount = colorCount + 1
     end
-    --print(colorCount, COLORZ[colorCount]:WrapTextInColorCode(CLASSES[colorCount]))
+    --print("getNextColor()", colorCount, "color",COLORZ[colorCount], COLORZ[colorCount]:WrapTextInColorCode(CLASSES[colorCount]))
     return COLORZ[colorCount], COLOR_OPENER[colorCount]
 end
 -------------------------------------------------------------------------------
@@ -399,6 +412,15 @@ function isEventObj(e)
     return isTable(e) and e.colorOpener
 end
 
+-- support dynamically (de)activating DEBUG output in real time for specific events
+function Zebug:getEventVolume(eventId)
+    return Zebug.devMode and globalEventVolume[eventId] or nil
+end
+
+function Zebug:setEventVolume(eventId, volume)
+    globalEventVolume[eventId] = volume or nil
+end
+
 function Zebug:isMute()
     assert(isZebuggerObj(self), ERR_MSG)
     if (self.zEvent == IS_MUTE) then
@@ -423,6 +445,7 @@ end
 
 function Zebug:colorize(str)
     if not self.sharedData.doColors then return str end
+    --print("str",str, "self",self, "self.color",self.color)
     return self.color:WrapTextInColorCode(str)
 end
 
@@ -517,7 +540,6 @@ function Zebug:ifThen(conditional)
     end
 end
 
----@return Zebug
 ---@param event string|Event metadata describing the instigating event - good for debugging
 function Zebug:event(event)
     event = event or ADDON_SYMBOL_TABLE.eventBridge or "EvEnT" -- tolerate nil events
