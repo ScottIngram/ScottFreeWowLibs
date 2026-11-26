@@ -92,6 +92,10 @@ function Event:new(owner, name, count, lowestAllowedSpeakingVolumeOverride, inde
     local c, co = getNextColor()
     --print("NEW: c",c)
 
+    if owner and isFunction(owner.getDebugVolumeForEventName) and not lowestAllowedSpeakingVolumeOverride then
+        lowestAllowedSpeakingVolumeOverride = owner:getDebugVolumeForEventName(name)
+    end
+
     ---@type Event
     local self = {
         owner=owner,
