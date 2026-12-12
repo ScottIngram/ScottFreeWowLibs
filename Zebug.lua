@@ -110,7 +110,9 @@ function Event:new(owner, name, count, lowestAllowedSpeakingVolumeOverride, inde
     }
 
     setmetatable(self, { __index = Event })
-    UfoMixIn.installMyToString(self)
+    if UfoMixIn and UfoMixIn.installMyToString then
+        UfoMixIn.installMyToString(self)
+    end
 
     return self
 end
@@ -462,6 +464,7 @@ function Zebug:stopColor()
     return "|r"
 end
 
+---@param condition boolean?
 function Zebug:mAll(condition)
     for k, v in pairs(RaidMarkerTexture) do
         --print(k,v)
@@ -474,34 +477,42 @@ function Zebug:mAll(condition)
     return self
 end
 
+---@param condition boolean?
 function Zebug:mStar(condition)
     return self:mark(RaidMarker.STAR, condition)
 end
 
+---@param condition boolean?
 function Zebug:mCircle(condition)
     return self:mark(RaidMarker.CIRCLE, condition)
 end
 
+---@param condition boolean?
 function Zebug:mDiamond(condition)
     return self:mark(RaidMarker.DIAMOND, condition)
 end
 
+---@param condition boolean?
 function Zebug:mTriangle(condition)
     return self:mark(RaidMarker.TRIANGLE, condition)
 end
 
+---@param condition boolean?
 function Zebug:mMoon(condition)
     return self:mark(RaidMarker.MOON, condition)
 end
 
+---@param condition boolean?
 function Zebug:mSquare(condition)
     return self:mark(RaidMarker.SQUARE, condition)
 end
 
+---@param condition boolean?
 function Zebug:mCross(condition)
     return self:mark(RaidMarker.CROSS, condition)
 end
 
+---@param condition boolean?
 function Zebug:mSkull(condition)
     return self:mark(RaidMarker.SKULL, condition)
 end
@@ -509,6 +520,7 @@ end
 -- TODO - others? just various icons?
 
 ---@param id RaidMarker | Mark
+---@param condition boolean?
 function Zebug:mark(id, condition)
     local doIt = true -- in the absence of a boolean conditional, default to YES
     if isBoolean(condition) then

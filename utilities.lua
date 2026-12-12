@@ -26,31 +26,41 @@ end
 
 sprintf = string.format
 
-function registerSlashCmd(cmdName, callbacks)
+function registerSlashCmd(cmdName, handlers)
     _G["SLASH_"..cmdName.."1"] = "/" .. cmdName
 
-    if not callbacks.help then
-        local helpFunc = function()
-            for name, cmd in pairs(callbacks) do
-                if cmd.desc then
-                    print("/"..cmdName .. " " .. name.. " - " .. cmd.desc)
+    if not handlers.help then
+        handlers.help = {
+            handler = function()
+                for name, cmd in pairs(handlers) do
+                    if cmd.desc then
+                        print("/"..cmdName .. " " .. name.. " - " .. cmd.desc)
+                    end
                 end
             end
-        end
-        callbacks.help = { fnc = helpFunc }
+        }
     end
 
-    SlashCmdList[cmdName] = function(arg)
-        if isEmpty(arg) then
-            arg = "help"
-        end
-        local cmd = callbacks[arg]
-        if not cmd then
-            msgUser(L10N.SLASH_UNKNOWN_COMMAND, ": \"".. arg .."\"")
+    SlashCmdList[cmdName] = function(cmd)
+        local args
+        if isEmpty(cmd) then
+            args = {"help"}
         else
-            msgUser(arg, "...")
-            local func = cmd.fnc or cmd.func
-            func()
+            args = { }
+            for word in cmd:gmatch("%S+") do
+                args[#args+1] = word
+            end
+        end
+
+        local arg1 = args[1] or "nIl"
+
+        local def = handlers[arg1]
+        if not def then
+            msgUser(L10N.SLASH_UNKNOWN_COMMAND .. " " .. QUOTE .. arg1 .. QUOTE)
+        else
+            -- execute the handler
+            local handler = def.handler
+            handler(unpack(args,2))
         end
     end
 end
@@ -66,6 +76,10 @@ end
 function msgUserOrNot(...)
     if Config and Config:get("muteLogin") then return end
     msgUser(...)
+end
+
+function msgUserFormatted(templateStr, ...)
+    msgUser(templateStr:format(...))
 end
 
 function isInCombatLockdown(actionDescription, isQuiet)
